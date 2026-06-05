@@ -5,7 +5,7 @@ import { Check } from 'lucide-react'
 import TopBar from '../components/TopBar'
 import { Button } from '../components/ui'
 import { getSession } from '../session'
-import { useLive, formatCode, useLeaveOnExit } from '../store'
+import { useLive, formatCode, useHeartbeat } from '../store'
 
 export default function Waiting() {
   const navigate = useNavigate()
@@ -13,12 +13,13 @@ export default function Waiting() {
   const live = useLive()
   const [launching, setLaunching] = useState(false)
 
-  // if the student closes the tab while waiting, drop them from the lobby
-  useLeaveOnExit(studentId, !launching)
+  // keep the student present in the lobby (refresh-safe)
+  useHeartbeat(studentId)
 
   useEffect(() => {
     if (live?.status === 'live' && !launching) {
       setLaunching(true)
+      sessionStorage.setItem('fakeout.intro', '1') // play the board intro on arrival
       setTimeout(() => navigate('/session'), 700)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

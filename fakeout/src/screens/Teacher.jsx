@@ -5,7 +5,7 @@ import { Users, Play, RotateCcw, Copy, Check } from 'lucide-react'
 import TopBar from '../components/TopBar'
 import { Button, Arrow } from '../components/ui'
 import { setSession } from '../session'
-import { createSession, getLive, startSession, subscribe, formatCode } from '../store'
+import { createSession, getLive, startSession, subscribe, formatCode, isActive } from '../store'
 
 export default function Teacher() {
   const navigate = useNavigate()
@@ -21,11 +21,13 @@ export default function Teacher() {
       inited.current = true
       setLive(cur && cur.status === 'lobby' ? cur : createSession())
     }
-    return subscribe(setLive)
+    const unsub = subscribe(setLive)
+    const tick = setInterval(() => setLive(getLive()), 3000) // pick up heartbeats + staleness
+    return () => { unsub(); clearInterval(tick) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const students = live?.students || []
+  const students = (live?.students || []).filter(isActive)
   const code = live?.code || ''
 
   function copy() {
@@ -34,7 +36,7 @@ export default function Teacher() {
     setTimeout(() => setCopied(false), 1600)
   }
   function newSession() { setLive(createSession()) }
-  function start() { startSession(); navigate('/session') }
+  function start() { sessionStorage.setItem('fakeout.tintro', '1'); startSession(); navigate('/session') }
 
   return (
     <div className="min-h-screen bg-paper text-noir">
