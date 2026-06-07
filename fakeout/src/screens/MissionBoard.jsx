@@ -8,6 +8,11 @@ import TopBar from '../components/TopBar'
 import { getSession } from '../session'
 import { useLive, startMission, completeMission, useHeartbeat } from '../store'
 import { MISSIONS, DIFF, TOTAL_PLAYABLE } from '../missions'
+import ScamSimulation from '../scam-defense/ScamSimulation'
+
+/** The "Scam Defence" card launches the interactive Lucas Tan roleplay (see /scam-defense). */
+const isScamMission = (m) => m.cat === 'Scam Defence'
+const SCAM_MISSION = MISSIONS.find(isScamMission)
 
 const CAT_ICON = {
   'Scam Defence': ShieldAlert,
@@ -144,6 +149,9 @@ export default function MissionBoard() {
   const live = useLive()
   const me = (live?.students || []).find((s) => s.id === studentId)
 
+  // the Scam Defence card opens the interactive simulation as a full-screen overlay
+  const [simOpen, setSimOpen] = useState(false)
+
   // one-time intro animation when arriving from the waiting room
   const [intro, setIntro] = useState(() => sessionStorage.getItem('fakeout.intro') === '1')
   useEffect(() => {
@@ -160,10 +168,24 @@ export default function MissionBoard() {
     progress.completed.includes(m.id) ? 'done' : progress.current === m.id ? 'current' : 'new'
 
   function onPlay(m) {
-    if (m.locked || !studentId) return
+    if (m.locked) return
+
+    // Scam Defence → launch Lucas's Story simulation (replayable even once cleared)
+    if (isScamMission(m)) {
+      if (studentId && !progress.completed.includes(m.id)) startMission(studentId, m.id)
+      setSimOpen(true)
+      return
+    }
+
+    if (!studentId) return
     if (progress.completed.includes(m.id)) return
     if (progress.current === m.id) completeMission(studentId, m.id)
     else startMission(studentId, m.id)
+  }
+
+  // simulation reached an ending → mark the mission cleared on the board
+  function onSimulationComplete() {
+    if (studentId && SCAM_MISSION) completeMission(studentId, SCAM_MISSION.id)
   }
 
   const assigned = MISSIONS.filter((m) => m.assigned)
@@ -243,6 +265,17 @@ export default function MissionBoard() {
           Tap a mission to begin · more unlock as your class progresses
         </p>
       </main>
+
+      {/* SCAM DEFENSE — interactive Lucas Tan roleplay */}
+      <AnimatePresence>
+        {simOpen && (
+          <ScamSimulation
+            key="scam-sim"
+            onComplete={onSimulationComplete}
+            onClose={() => setSimOpen(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   )
 }
